@@ -38,7 +38,7 @@ ChatGPT / Codex desktop
 在 PowerShell 中执行：
 
 ```powershell
-git clone <repository-url> codex-gateway
+git clone https://github.com/AzureHalcyon/codex-channel-gateway.git
 cd codex-gateway
 
 py -3.13 -m venv .venv

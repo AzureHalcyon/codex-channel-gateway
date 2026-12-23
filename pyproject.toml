@@ -25,6 +25,11 @@ classifiers = [
 ]
 dependencies = ["httpx>=0.28,<1"]
 
+[project.urls]
+Homepage = "https://github.com/AzureHalcyon/codex-channel-gateway"
+Repository = "https://github.com/AzureHalcyon/codex-channel-gateway"
+Issues = "https://github.com/AzureHalcyon/codex-channel-gateway/issues"
+
 [project.scripts]
 codex-gateway = "codex_gateway.__main__:main"
 
