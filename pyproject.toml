@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "codex-channel-gateway"
+version = "0.1.0"
+description = "Loopback-only Responses API aggregator for the Codex/ChatGPT desktop app"
+readme = { file = "README.md", content-type = "text/markdown" }
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Codex Channel Gateway contributors" }]
+keywords = ["codex", "chatgpt", "responses-api", "gateway", "windows"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: Microsoft :: Windows",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Internet :: Proxy Servers",
+]
+dependencies = ["httpx>=0.28,<1"]
+
+[project.scripts]
+codex-gateway = "codex_gateway.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["codex_gateway*"]
+
+[tool.setuptools.package-data]
+codex_gateway = ["static/*.html"]
+
+[tool.setuptools.exclude-package-data]
+"*" = ["__pycache__/*", "*.py[cod]"]

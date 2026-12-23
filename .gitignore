@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.ruff_cache/
+.mypy_cache/
+
+# Local runtime state.  None of these files belong in a public repository.
+data/*
+!data/README.md
+*.bak
+*.bak-*
+*.log
+.env
+.env.*
+_local/
+_tmp/
+
+# Editors and operating systems
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

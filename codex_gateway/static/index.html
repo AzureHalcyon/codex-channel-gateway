@@ -1,0 +1,1326 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Codex 聚合网关</title>
+  <style>
+    :root {
+      --bg: #061019;
+      --panel: rgba(13, 28, 42, 0.88);
+      --panel-strong: #102335;
+      --line: rgba(138, 190, 214, 0.15);
+      --line-bright: rgba(98, 226, 202, 0.38);
+      --text: #e9f3f8;
+      --muted: #8ca6b8;
+      --faint: #5f7a8d;
+      --accent: #52e0c4;
+      --accent-2: #61a9ff;
+      --amber: #ffbd66;
+      --red: #ff7d86;
+      --green: #53df9a;
+      --shadow: 0 22px 70px rgba(0, 0, 0, 0.28);
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html { color-scheme: dark; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      font: 14px/1.55 "Segoe UI Variable", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+      background:
+        radial-gradient(1000px 620px at 8% -10%, rgba(41, 179, 167, 0.17), transparent 62%),
+        radial-gradient(900px 560px at 95% 0%, rgba(76, 121, 230, 0.16), transparent 58%),
+        linear-gradient(160deg, #061019 0%, #07131e 50%, #050c14 100%);
+      background-attachment: fixed;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.2;
+      background-image: linear-gradient(rgba(144, 197, 216, 0.08) 1px, transparent 1px),
+                        linear-gradient(90deg, rgba(144, 197, 216, 0.08) 1px, transparent 1px);
+      background-size: 52px 52px;
+      mask-image: linear-gradient(to bottom, black, transparent 72%);
+    }
+    button, input, select, textarea { font: inherit; }
+    button { color: inherit; }
+    code, .mono { font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace; }
+    .shell { width: min(1240px, calc(100% - 36px)); margin: 0 auto; padding: 28px 0 54px; position: relative; z-index: 1; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 26px; }
+    .brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
+    .brand-mark {
+      width: 46px; height: 46px; border-radius: 14px; flex: 0 0 auto;
+      display: grid; place-items: center;
+      background: linear-gradient(145deg, rgba(82, 224, 196, 0.23), rgba(97, 169, 255, 0.18));
+      border: 1px solid rgba(98, 226, 202, 0.35);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 10px 28px rgba(17, 157, 152, 0.15);
+    }
+    .brand h1 { font-size: 20px; line-height: 1.2; margin: 0; letter-spacing: 0.2px; }
+    .brand p { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+    .version { font-size: 11px; font-weight: 500; color: var(--accent); background: rgba(82, 224, 196, 0.09); padding: 2px 7px; border-radius: 999px; vertical-align: 2px; margin-left: 6px; }
+    .conn { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 999px; background: rgba(10, 25, 38, 0.62); color: var(--muted); white-space: nowrap; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 4px rgba(83, 223, 154, 0.1); }
+    .conn.offline .dot { background: var(--red); box-shadow: 0 0 0 4px rgba(255,125,134,0.1); }
+    .hero {
+      position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 24px;
+      padding: 30px 32px 28px; margin-bottom: 18px; background:
+        linear-gradient(125deg, rgba(17, 45, 58, 0.94), rgba(12, 29, 48, 0.88));
+      box-shadow: var(--shadow);
+    }
+    .hero::after {
+      content: ""; position: absolute; right: -110px; top: -150px; width: 430px; height: 430px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(82, 224, 196, 0.14), transparent 66%); pointer-events: none;
+    }
+    .hero-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(300px, 0.75fr); gap: 28px; align-items: center; }
+    .eyebrow { color: var(--accent); text-transform: uppercase; letter-spacing: 2.4px; font-weight: 700; font-size: 11px; margin-bottom: 9px; }
+    .hero h2 { margin: 0 0 8px; font-size: clamp(24px, 3.2vw, 36px); letter-spacing: -0.8px; line-height: 1.2; font-weight: 680; }
+    .hero h2 span { color: var(--accent); }
+    .hero-copy { color: #a8c0cf; max-width: 640px; margin: 0; font-size: 14px; }
+    .endpoint-box { background: rgba(5, 14, 23, 0.56); border: 1px solid rgba(140, 194, 215, 0.16); border-radius: 14px; padding: 13px 15px; }
+    .endpoint-box .label { color: var(--faint); font-size: 11px; text-transform: uppercase; letter-spacing: 1.3px; margin-bottom: 5px; }
+    .endpoint-box .value { display: flex; gap: 8px; align-items: center; font-size: 13px; word-break: break-all; color: #ccece7; }
+    .pulse { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: 0 0 auto; box-shadow: 0 0 0 5px rgba(82, 224, 196, 0.09); }
+    .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .stat { border: 1px solid var(--line); background: var(--panel); border-radius: var(--radius); padding: 17px 18px; box-shadow: 0 12px 34px rgba(0,0,0,0.12); }
+    .stat .k { color: var(--muted); font-size: 12px; display: flex; align-items: center; gap: 7px; }
+    .stat .v { font-size: 27px; line-height: 1.25; font-weight: 650; letter-spacing: -0.6px; margin-top: 5px; font-variant-numeric: tabular-nums; }
+    .stat .hint { color: var(--faint); font-size: 11px; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .grid-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; margin-bottom: 18px; }
+    .grid-bottom { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: 18px; margin-bottom: 18px; }
+    .card { border: 1px solid var(--line); background: var(--panel); border-radius: var(--radius); box-shadow: 0 16px 46px rgba(0,0,0,0.15); overflow: hidden; }
+    .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 19px 20px 15px; }
+    .card-title { display: flex; align-items: center; gap: 10px; }
+    .card-title .icon { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; background: rgba(82, 224, 196, 0.09); color: var(--accent); font-size: 14px; }
+    .card h3 { margin: 0; font-size: 15px; font-weight: 640; }
+    .card-sub { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+    .count-chip { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 20px; border-radius: 999px; background: rgba(82,224,196,0.11); color: var(--accent); font-size: 11px; padding: 0 6px; font-weight: 650; }
+    .card-body { padding: 0 14px 14px; }
+    .btn {
+      border: 1px solid var(--line); background: rgba(18, 39, 56, 0.82); color: #c8dce8; border-radius: 10px;
+      padding: 8px 12px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      transition: 0.16s ease; white-space: nowrap;
+    }
+    .btn:hover { border-color: rgba(128, 193, 211, 0.38); background: rgba(27, 52, 71, 0.95); color: #fff; transform: translateY(-1px); }
+    .btn:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid rgba(82,224,196,0.75); outline-offset: 2px; }
+    .btn:disabled { opacity: 0.46; cursor: not-allowed; transform: none; }
+    .btn.primary { background: linear-gradient(135deg, #49d9bf, #57b4e8); border-color: transparent; color: #06212a; font-weight: 700; box-shadow: 0 8px 22px rgba(58, 190, 191, 0.18); }
+    .btn.primary:hover { filter: brightness(1.07); color: #03171c; }
+    .btn.ghost { background: transparent; }
+    .btn.danger { color: var(--red); border-color: rgba(255,125,134,0.2); background: rgba(255,125,134,0.05); }
+    .btn.small { padding: 5px 9px; font-size: 12px; border-radius: 8px; }
+    .btn.icon-only { padding: 6px 8px; }
+    .list { display: flex; flex-direction: column; gap: 8px; }
+    .row {
+      display: flex; align-items: flex-start; gap: 11px; padding: 12px; border-radius: 13px;
+      border: 1px solid rgba(134, 188, 210, 0.09); background: rgba(7, 19, 31, 0.48);
+      transition: border-color 0.16s ease, background 0.16s ease;
+    }
+    .row:hover { border-color: rgba(124, 198, 211, 0.23); background: rgba(11, 27, 42, 0.7); }
+    .row-mark { width: 34px; height: 34px; flex: 0 0 auto; border-radius: 10px; display: grid; place-items: center; font-weight: 700; color: #b9f5e8; background: linear-gradient(145deg, rgba(82,224,196,0.18), rgba(97,169,255,0.1)); border: 1px solid rgba(82,224,196,0.13); font-size: 13px; }
+    .row-main { min-width: 0; flex: 1; }
+    .row-title { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; font-weight: 610; }
+    .row-title code { font-weight: 500; font-size: 11px; color: var(--muted); background: rgba(137,181,204,0.08); padding: 1px 6px; border-radius: 5px; }
+    .row-url { color: var(--faint); font-size: 11px; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+    .row-meta { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: 7px; color: var(--muted); font-size: 11px; }
+    .row-actions { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; flex: 0 0 auto; }
+    .badge { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 1px 7px; font-size: 10px; line-height: 1.65; border: 1px solid transparent; white-space: nowrap; }
+    .badge.ok { color: #80edc0; background: rgba(83,223,154,0.09); border-color: rgba(83,223,154,0.18); }
+    .badge.warn { color: var(--amber); background: rgba(255,189,102,0.09); border-color: rgba(255,189,102,0.18); }
+    .badge.missing { color: var(--red); background: rgba(255,125,134,0.08); border-color: rgba(255,125,134,0.17); }
+    .badge.neutral { color: #9ec6ef; background: rgba(97,169,255,0.09); border-color: rgba(97,169,255,0.16); }
+    .model-arrow { color: var(--faint); padding: 0 2px; }
+    .model-target { color: #b7d4e5; font-size: 11px; }
+    .empty { padding: 24px 14px 28px; text-align: center; color: var(--muted); }
+    .empty .big { font-size: 24px; opacity: 0.55; margin-bottom: 6px; }
+    .empty p { margin: 0 0 12px; font-size: 12px; }
+    .checks { display: flex; flex-direction: column; gap: 7px; }
+    .check { display: flex; gap: 10px; align-items: flex-start; padding: 9px 10px; border-radius: 10px; background: rgba(6,18,30,0.43); }
+    .check-mark { width: 20px; height: 20px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 6px; font-size: 11px; font-weight: 700; }
+    .check.ok .check-mark { background: rgba(83,223,154,0.12); color: var(--green); }
+    .check.warn .check-mark { background: rgba(255,189,102,0.12); color: var(--amber); }
+    .check.fail .check-mark { background: rgba(255,125,134,0.12); color: var(--red); }
+    .check.info .check-mark { background: rgba(97,169,255,0.11); color: var(--accent-2); }
+    .check strong { font-size: 12px; font-weight: 600; display: block; }
+    .check small { display: block; color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+    .integration-state { display: flex; align-items: center; gap: 8px; margin: 0 0 11px; color: var(--muted); font-size: 12px; }
+    .snippet { margin: 0; padding: 13px 14px; border-radius: 12px; border: 1px solid rgba(135,190,210,0.13); background: rgba(4,14,24,0.66); color: #a9d8d4; overflow: auto; font-size: 11px; line-height: 1.65; max-height: 240px; white-space: pre; }
+    .integration-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    .note { color: var(--faint); font-size: 11px; margin: 10px 0 0; }
+    .warning-line { color: var(--amber); font-size: 11px; margin-top: 8px; }
+    .logs-wrap { overflow-x: auto; }
+    table.logs { width: 100%; border-collapse: collapse; font-size: 12px; }
+    table.logs th { text-align: left; color: var(--faint); font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.9px; padding: 3px 10px 8px; }
+    table.logs td { padding: 8px 10px; border-top: 1px solid rgba(139,189,211,0.08); color: #b8cedb; white-space: nowrap; }
+    table.logs td.model-cell { color: #c7f2ea; font-family: "Cascadia Code", Consolas, monospace; font-size: 11px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+    .status-code { font-family: "Cascadia Code", Consolas, monospace; font-size: 11px; color: var(--green); }
+    .status-code.bad { color: var(--red); }
+    .stream-tag { font-size: 10px; color: var(--accent-2); }
+    .foot { display: flex; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-top: 18px; color: var(--faint); font-size: 11px; padding: 0 4px; }
+    .foot code { color: #7f9eb0; }
+    .auth-screen { max-width: 620px; margin: 14vh auto 0; padding: 34px; border: 1px solid rgba(255,189,102,0.24); background: rgba(20,31,41,0.94); border-radius: 22px; box-shadow: var(--shadow); text-align: center; }
+    .auth-screen h2 { margin: 8px 0 8px; font-size: 22px; }
+    .auth-screen p { color: var(--muted); margin: 0 auto; max-width: 470px; }
+    .modal-backdrop { position: fixed; z-index: 50; inset: 0; display: grid; place-items: center; padding: 22px; background: rgba(1, 7, 13, 0.72); backdrop-filter: blur(9px); animation: fadeIn 0.14s ease; overflow-y: auto; }
+    .modal { width: min(600px, 100%); max-height: calc(100vh - 44px); overflow: auto; border-radius: 20px; border: 1px solid rgba(121, 195, 211, 0.22); background: linear-gradient(160deg, #10273a, #0b1a29); box-shadow: 0 28px 100px rgba(0,0,0,0.55); animation: slideUp 0.18s ease; }
+    .modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 20px 22px 12px; }
+    .modal-head h3 { margin: 0; font-size: 17px; }
+    .modal-head p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+    .modal-close { border: 0; background: transparent; color: var(--muted); font-size: 23px; line-height: 1; cursor: pointer; padding: 2px 5px; border-radius: 7px; }
+    .modal-close:hover { color: #fff; background: rgba(255,255,255,0.06); }
+    .modal.probe-modal { width: min(760px, 100%); }
+    .probe-body { padding: 6px 22px 20px; }
+    .probe-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .probe-search { flex: 1; min-width: 120px; }
+    .probe-search input { width: 100%; color: var(--text); background: rgba(5,15,25,0.68); border: 1px solid rgba(133,184,207,0.18); border-radius: 10px; padding: 9px 11px; outline: none; }
+    .probe-search input::placeholder { color: #536e80; }
+    .probe-summary { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin: 2px 2px 9px; color: var(--muted); font-size: 12px; }
+    .probe-summary strong { color: var(--accent); font-weight: 650; }
+    .probe-list { border: 1px solid rgba(135,190,210,0.14); border-radius: 13px; background: rgba(4,14,24,0.48); max-height: min(48vh, 430px); overflow: auto; }
+    .probe-row { display: flex; align-items: flex-start; gap: 11px; padding: 10px 12px; border-bottom: 1px solid rgba(139,189,211,0.08); cursor: pointer; transition: background 0.14s ease; }
+    .probe-row:last-child { border-bottom: 0; }
+    .probe-row:hover { background: rgba(81,150,177,0.08); }
+    .probe-row.selected { background: rgba(82,224,196,0.055); }
+    .probe-row input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; margin: 2px 0 0; flex: 0 0 auto; cursor: pointer; }
+    .probe-row .probe-name { color: #d8edf5; font-family: "Cascadia Code", "Microsoft YaHei UI", Consolas, monospace; font-size: 12px; overflow-wrap: anywhere; }
+    .probe-row .probe-meta { display: flex; flex-wrap: wrap; gap: 5px 7px; margin-top: 5px; }
+    .probe-empty { padding: 26px 16px; text-align: center; color: var(--muted); font-size: 12px; }
+    .probe-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
+    .probe-footer .probe-note { color: var(--faint); font-size: 11px; line-height: 1.5; max-width: 430px; }
+    .probe-actions { display: flex; gap: 8px; margin-left: auto; }
+    .form { padding: 6px 22px 20px; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+    .field.full { grid-column: 1 / -1; }
+    .field label { color: #b7cedb; font-size: 12px; }
+    .field label .req { color: var(--accent); margin-left: 2px; }
+    .field input, .field select, .field textarea { width: 100%; color: var(--text); background: rgba(5,15,25,0.68); border: 1px solid rgba(133,184,207,0.18); border-radius: 10px; padding: 9px 10px; outline: none; }
+    .field input::placeholder, .field textarea::placeholder { color: #536e80; }
+    .field input:disabled { opacity: 0.55; }
+    .field textarea { resize: vertical; min-height: 64px; }
+    .field small { color: var(--faint); font-size: 11px; line-height: 1.45; }
+    .field-error { display: block; color: #ff9da5; font-size: 11px; line-height: 1.45; min-height: 0; }
+    .model-advanced-block { margin-top: 15px; padding-top: 15px; border-top: 1px solid rgba(135,190,210,0.13); }
+    .model-advanced-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 11px; }
+    .model-advanced-head strong { font-size: 13px; font-weight: 620; color: #cfe5ef; }
+    .model-advanced-head span { font-size: 11px; color: var(--faint); }
+    .model-capability-field { margin-top: 12px; }
+    .choice-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .choice-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid rgba(135,190,210,0.15); border-radius: 9px; background: rgba(5,15,25,0.46); color: #bdd5e2; font-size: 12px; cursor: pointer; transition: border-color 0.14s ease, background 0.14s ease; }
+    .choice-chip:hover { border-color: rgba(82,224,196,0.28); }
+    .choice-chip:has(input:checked) { border-color: rgba(82,224,196,0.31); background: rgba(82,224,196,0.075); color: #d4f6ee; }
+    .choice-chip input { accent-color: var(--accent); width: 14px; height: 14px; margin: 0; }
+    .reasoning-block { margin-top: 13px; padding: 12px; border: 1px solid rgba(135,190,210,0.12); border-radius: 12px; background: rgba(5,15,25,0.33); }
+    .reasoning-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .reasoning-head label { display: block; color: #bdd5e2; font-size: 12px; }
+    .reasoning-head small { display: block; color: var(--faint); font-size: 11px; margin-top: 2px; }
+    .switch { position: relative; width: 38px; height: 22px; flex: 0 0 auto; display: inline-block !important; cursor: pointer; }
+    .switch input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; z-index: 1; }
+    .switch span { position: absolute; inset: 0; border-radius: 999px; background: rgba(125,155,175,0.3); border: 1px solid rgba(150,185,200,0.18); transition: 0.16s ease; }
+    .switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: #c6d9e4; transition: 0.16s ease; box-shadow: 0 2px 5px rgba(0,0,0,0.25); }
+    .switch input:checked + span { background: rgba(65,200,177,0.58); border-color: rgba(82,224,196,0.5); }
+    .switch input:checked + span::after { transform: translateX(16px); background: #f0fffc; }
+    .switch input:focus-visible + span { outline: 2px solid rgba(82,224,196,0.75); outline-offset: 2px; }
+    #model-reasoning-panel { margin-top: 11px; }
+    .reasoning-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+    .reasoning-choice { display: flex; align-items: flex-start; gap: 8px; padding: 8px 9px; border-radius: 9px; border: 1px solid rgba(135,190,210,0.11); background: rgba(5,15,25,0.42); cursor: pointer; transition: 0.14s ease; }
+    .reasoning-choice:hover { border-color: rgba(82,224,196,0.25); }
+    .reasoning-choice:has(input:checked) { border-color: rgba(82,224,196,0.27); background: rgba(82,224,196,0.06); }
+    .reasoning-choice input { accent-color: var(--accent); width: 14px; height: 14px; margin: 2px 0 0; flex: 0 0 auto; }
+    .reasoning-choice strong { display: block; color: #cfe8f2; font: 600 11px/1.4 "Cascadia Code", Consolas, monospace; }
+    .reasoning-choice small { display: block; color: var(--faint); font-size: 10px; line-height: 1.4; margin-top: 2px; }
+    .reasoning-default { margin-top: 10px; max-width: 260px; }
+    .checkline { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; padding-top: 3px; }
+    .checkline input { accent-color: var(--accent); }
+    .form-error { margin: 11px 0 0; color: #ffacb2; font-size: 12px; background: rgba(255,125,134,0.08); border: 1px solid rgba(255,125,134,0.16); border-radius: 9px; padding: 8px 10px; white-space: pre-wrap; }
+    .form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 17px; }
+    .toast-wrap { position: fixed; right: 20px; bottom: 20px; z-index: 90; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; pointer-events: none; }
+    .toast { max-width: min(440px, calc(100vw - 40px)); border: 1px solid rgba(128,200,210,0.22); background: #102739; color: #dcf3f2; border-radius: 12px; padding: 10px 14px; font-size: 12px; box-shadow: 0 15px 40px rgba(0,0,0,0.35); animation: slideUp 0.2s ease; overflow-wrap: anywhere; }
+    .toast.error { border-color: rgba(255,125,134,0.32); color: #ffd2d5; }
+    .toast.success { border-color: rgba(83,223,154,0.3); color: #c9ffe3; }
+    .loading { opacity: 0.55; pointer-events: none; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes slideUp { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: translateY(0); } }
+    @media (max-width: 960px) {
+      .hero-grid, .grid-main, .grid-bottom { grid-template-columns: 1fr; }
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 620px) {
+      .shell { width: min(100% - 22px, 1240px); padding-top: 16px; }
+      .topbar { align-items: flex-start; }
+      .brand h1 { font-size: 17px; }
+      .hero { padding: 22px 19px; }
+      .card-head { padding: 16px 14px 12px; }
+      .card-body { padding: 0 9px 10px; }
+      .row { flex-wrap: wrap; }
+      .row-actions { width: 100%; justify-content: flex-start; padding-left: 45px; }
+      .form-grid { grid-template-columns: 1fr; }
+      .reasoning-grid { grid-template-columns: 1fr; }
+      .field.full { grid-column: auto; }
+      .conn { padding: 6px 9px; font-size: 12px; }
+      .stat { padding: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell" id="app" hidden>
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="25" height="25" viewBox="0 0 24 24" fill="none">
+            <path d="M13.2 2.8 4.9 13h6l-.9 8.2L18.9 11h-6l.3-8.2Z" fill="url(#g)" stroke="#8af5df" stroke-width="1.1" stroke-linejoin="round"/>
+            <defs><linearGradient id="g" x1="5" y1="3" x2="18" y2="21" gradientUnits="userSpaceOnUse"><stop stop-color="#5ce6cb"/><stop offset="1" stop-color="#66aaff"/></linearGradient></defs>
+          </svg>
+        </div>
+        <div>
+          <h1>Codex 聚合网关 <span class="version" id="version">v0.1.0</span></h1>
+          <p>一个入口，多渠道路由 · 本地运行</p>
+        </div>
+      </div>
+      <div class="conn" id="connection"><span class="dot"></span><span id="connection-text">运行中</span></div>
+    </header>
+
+    <section class="hero">
+      <div class="hero-grid">
+        <div>
+          <div class="eyebrow">LOCAL MODEL GATEWAY</div>
+          <h2>一个供应商，<span>多个模型</span>，任意渠道。</h2>
+          <p class="hero-copy">ChatGPT 桌面端只连接这个本地网关。每个模型可以选择自己的上游渠道、密钥和真实模型名，在 App 里仍然像同一个供应商下的不同模型。</p>
+        </div>
+        <div class="endpoint-box">
+          <div class="label">Responses API 入口</div>
+          <div class="value"><span class="pulse"></span><code id="endpoint">—</code></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="stats">
+      <div class="stat"><div class="k">◈ 上游渠道</div><div class="v" id="stat-channels">0</div><div class="hint" id="stat-channels-hint">等待配置</div></div>
+      <div class="stat"><div class="k">◇ App 可见模型</div><div class="v" id="stat-models">0</div><div class="hint">由生成的模型目录提供</div></div>
+      <div class="stat"><div class="k">⌁ 凭据就绪</div><div class="v" id="stat-keys">0 / 0</div><div class="hint">面板加密密钥或环境变量</div></div>
+      <div class="stat"><div class="k">↗ 已服务请求</div><div class="v" id="stat-requests">0</div><div class="hint" id="stat-requests-hint">当前无活动请求</div></div>
+    </section>
+
+    <section class="grid-main">
+      <article class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title"><span class="icon">⌁</span><h3>上游渠道</h3><span class="count-chip" id="channel-count">0</span></div>
+            <p class="card-sub">每个渠道保存接口地址和独立密钥</p>
+          </div>
+          <button class="btn small primary" id="add-channel">＋ 添加渠道</button>
+        </div>
+        <div class="card-body"><div class="list" id="channels-list"></div></div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title"><span class="icon">◇</span><h3>模型映射</h3><span class="count-chip" id="model-count">0</span></div>
+            <p class="card-sub">App 看到的别名 → 渠道 + 真实模型</p>
+          </div>
+          <button class="btn small primary" id="add-model">＋ 添加模型</button>
+        </div>
+        <div class="card-body"><div class="list" id="models-list"></div></div>
+      </article>
+    </section>
+
+    <section class="grid-bottom">
+      <article class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title"><span class="icon">⇄</span><h3>接入 ChatGPT</h3></div>
+            <p class="card-sub">一键把本地网关设为 App 的默认供应商</p>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="integration-state"><span class="dot" id="integration-dot"></span><span id="integration-message">读取中…</span></div>
+          <pre class="snippet" id="snippet"></pre>
+          <div class="warning-line" id="integration-warning" hidden></div>
+          <div class="integration-actions">
+            <button class="btn primary" id="apply-codex">应用到 ChatGPT 配置</button>
+            <button class="btn ghost" id="copy-snippet">复制配置片段</button>
+          </div>
+          <p class="note">应用前会自动备份现有 config.toml。修改后需要完全退出并重新打开 ChatGPT；桌面端才会重新加载模型目录和令牌。</p>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title"><span class="icon">✓</span><h3>启动自检</h3></div>
+            <p class="card-sub">检查配置、凭据、模型目录和接入状态</p>
+          </div>
+          <button class="btn small ghost" id="run-check">重新自检</button>
+        </div>
+        <div class="card-body"><div class="checks" id="checks-list"></div></div>
+      </article>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <div class="card-title"><span class="icon">≡</span><h3>最近请求</h3></div>
+          <p class="card-sub">仅记录模型、渠道、状态和耗时，不记录对话内容或密钥</p>
+        </div>
+        <button class="btn small ghost" id="refresh-now">刷新</button>
+      </div>
+      <div class="card-body logs-wrap"><table class="logs">
+        <thead><tr><th>时间</th><th>App 模型</th><th>渠道</th><th>状态</th><th>耗时</th></tr></thead>
+        <tbody id="logs-body"></tbody>
+      </table></div>
+    </section>
+
+    <footer class="foot">
+      <span>配置文件 <code id="config-path">—</code></span>
+      <span>模型目录 <code id="catalog-path">—</code></span>
+    </footer>
+  </div>
+
+  <section class="auth-screen" id="auth-screen" hidden>
+    <div class="brand-mark" style="margin:0 auto 16px">!</div>
+    <h2>需要从桌面启动脚本打开</h2>
+    <p>管理面板需要本地管理令牌。请双击桌面上的“启动ChatGPT聚合网关”脚本，它会启动网关并自动打开带授权信息的面板。</p>
+  </section>
+
+  <!-- Channel modal -->
+  <div class="modal-backdrop" id="channel-modal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="channel-modal-title">
+      <div class="modal-head">
+        <div><h3 id="channel-modal-title">添加渠道</h3><p>上游需要兼容 Responses API 和 SSE 流式输出</p></div>
+        <button class="modal-close" type="button" data-close="channel-modal" aria-label="关闭">×</button>
+      </div>
+      <form class="form" id="channel-form">
+        <div class="form-grid">
+          <div class="field"><label for="channel-id">渠道 ID <span class="req">*</span></label><input id="channel-id" autocomplete="off" placeholder="例如 provider-a" required><small>唯一标识，保存后不可修改</small></div>
+          <div class="field"><label for="channel-name">显示名称</label><input id="channel-name" autocomplete="off" placeholder="例如 上游 A"></div>
+          <div class="field full"><label for="channel-url">Base URL <span class="req">*</span></label><input id="channel-url" autocomplete="off" placeholder="https://api.example.com/v1" required><small>网关会在后面拼接 Responses 路径，不要把 /responses 写进 Base URL</small></div>
+          <div class="field full"><label for="channel-key">API Key</label><input id="channel-key" type="password" autocomplete="new-password" placeholder="粘贴密钥；留空则使用环境变量或已有密钥"><small>密钥仅以 Windows 当前用户的 DPAPI 加密保存，面板不会回显</small></div>
+          <div class="field"><label for="channel-env">环境变量名（备用）</label><input id="channel-env" autocomplete="off" placeholder="例如 PROVIDER_A_API_KEY"></div>
+          <div class="field"><label for="channel-path">Responses 路径</label><input id="channel-path" autocomplete="off" placeholder="/responses" value="/responses"></div>
+          <div class="field full checkline" id="channel-clear-wrap" hidden><input type="checkbox" id="channel-clear"><label for="channel-clear">清除面板中已保存的密钥</label></div>
+        </div>
+        <div class="form-error" id="channel-error" hidden></div>
+        <div class="form-actions"><button class="btn ghost" type="button" data-close="channel-modal">取消</button><button class="btn primary" id="channel-save" type="submit">保存渠道</button></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Model modal -->
+  <div class="modal-backdrop" id="model-modal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="model-modal-title">
+      <div class="modal-head">
+        <div><h3 id="model-modal-title">添加模型</h3><p>App 里显示的是模型别名，网关负责换成上游真实模型名</p></div>
+        <button class="modal-close" type="button" data-close="model-modal" aria-label="关闭">×</button>
+      </div>
+      <form class="form" id="model-form">
+        <div class="form-grid">
+          <div class="field"><label for="model-alias">模型别名 <span class="req">*</span></label><input id="model-alias" autocomplete="off" placeholder="例如 model1" required><small>在 App 选择器和请求中使用的唯一 ID</small></div>
+          <div class="field"><label for="model-display">显示名称</label><input id="model-display" autocomplete="off" placeholder="例如 模型 1"></div>
+          <div class="field"><label for="model-upstream">上游渠道 <span class="req">*</span></label><select id="model-upstream" required></select></div>
+          <div class="field"><label for="model-upstream-model">上游真实模型 ID <span class="req">*</span></label><input id="model-upstream-model" list="upstream-model-options" autocomplete="off" placeholder="例如 provider-model-1" required><datalist id="upstream-model-options"></datalist></div>
+        </div>
+        <div class="model-advanced-block">
+          <div class="model-advanced-head"><strong>模型能力与元数据</strong><span id="model-template-hint">留空的字段使用 Codex 模板默认值</span></div>
+          <div class="form-grid">
+            <div class="field"><label for="model-context">上下文窗口</label><input id="model-context" type="text" inputmode="decimal" autocomplete="off" placeholder="例如 256K 或 1M"><span class="field-error" id="model-context-error" hidden></span></div>
+            <div class="field"><label for="model-max-context">最大上下文窗口</label><input id="model-max-context" type="text" inputmode="decimal" autocomplete="off" placeholder="例如 1M"><span class="field-error" id="model-max-context-error" hidden></span></div>
+          </div>
+          <div class="field model-capability-field"><label>输入类型</label><div class="choice-row" id="model-modalities"></div><span class="field-error" id="model-modalities-error" hidden></span></div>
+          <div class="reasoning-block">
+            <div class="reasoning-head">
+              <div><label for="model-reasoning-enabled">推理强度</label><small>关闭时继承模板；开启后只允许勾选的强度</small></div>
+              <label class="switch" title="启用推理强度配置"><input type="checkbox" id="model-reasoning-enabled"><span></span></label>
+            </div>
+            <div id="model-reasoning-panel" hidden>
+              <div class="reasoning-grid" id="model-reasoning-levels"></div>
+              <span class="field-error" id="model-reasoning-error" hidden></span>
+              <div class="field reasoning-default"><label for="model-level">默认推理强度</label><select id="model-level"></select></div>
+            </div>
+          </div>
+          <div class="field full"><label for="model-description">说明</label><textarea id="model-description" placeholder="可选：在 App 的模型选择器里显示"></textarea></div>
+        </div>
+        <div class="form-error" id="model-error" hidden></div>
+        <div class="form-actions"><button class="btn ghost" type="button" data-close="model-modal">取消</button><button class="btn primary" id="model-save" type="submit">保存模型</button></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Probe result selector -->
+  <div class="modal-backdrop" id="probe-modal" hidden>
+    <div class="modal probe-modal" role="dialog" aria-modal="true" aria-labelledby="probe-modal-title">
+      <div class="modal-head">
+        <div><h3 id="probe-modal-title">选择要保留的模型</h3><p id="probe-subtitle">从上游返回的模型列表中勾选要添加到此渠道的模型</p></div>
+        <button class="modal-close" type="button" data-close="probe-modal" aria-label="关闭">×</button>
+      </div>
+      <div class="probe-body">
+        <div class="probe-toolbar">
+          <div class="probe-search"><input id="probe-search" type="search" autocomplete="off" placeholder="搜索模型名称…"></div>
+          <button class="btn small ghost" type="button" id="probe-select-visible">全选当前</button>
+          <button class="btn small ghost" type="button" id="probe-clear-visible">清空当前</button>
+        </div>
+        <div class="probe-summary"><span id="probe-summary"></span><span>已添加的模型默认勾选；取消勾选后应用会将其移除此渠道</span></div>
+        <div class="probe-list" id="probe-list"></div>
+        <div class="form-error" id="probe-error" hidden></div>
+        <div class="probe-footer">
+          <span class="probe-note">支持中文模型名。若上游模型 ID 与现有别名冲突或含不支持的字符，面板会自动生成安全别名并在此处标出。</span>
+          <div class="probe-actions">
+            <button class="btn ghost" type="button" data-close="probe-modal">取消</button>
+            <button class="btn primary" type="button" id="probe-apply">应用选择</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-wrap" id="toasts" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      "use strict";
+      const TOKEN_KEY = "codex_gateway_admin_token";
+      const hash = new URLSearchParams(location.hash.slice(1));
+      if (hash.get("token")) {
+        sessionStorage.setItem(TOKEN_KEY, hash.get("token"));
+        history.replaceState(null, "", location.pathname + location.search);
+      }
+      const token = sessionStorage.getItem(TOKEN_KEY);
+      const $ = (id) => document.getElementById(id);
+      let appState = null;
+      let probeModels = {};
+      let probeDialog = null;
+      let modelModalMeta = null;
+      let pollTimer = null;
+
+      const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+      const fmtNum = (n) => Number(n || 0).toLocaleString("zh-CN");
+      const fmtK = (n) => n ? (n >= 1000000 ? (n / 1000000).toFixed(1).replace(/\.0$/, "") + "M" : Math.round(n / 1000) + "K") : "";
+      const jsonQuote = (s) => JSON.stringify(String(s ?? ""));
+      const errMsg = (err) => err && err.message ? err.message : String(err);
+
+      function toast(message, kind = "") {
+        const el = document.createElement("div");
+        el.className = "toast " + kind;
+        el.textContent = message;
+        $("toasts").appendChild(el);
+        setTimeout(() => el.remove(), kind === "error" ? 6200 : 4200);
+      }
+
+      async function api(path, options = {}) {
+        const headers = Object.assign({ "Authorization": "Bearer " + token }, options.headers || {});
+        if (options.body !== undefined) headers["Content-Type"] = "application/json";
+        let response;
+        try {
+          response = await fetch(path, Object.assign({}, options, { headers, body: options.body !== undefined ? JSON.stringify(options.body) : undefined }));
+        } catch (err) {
+          setOnline(false);
+          throw new Error("网关已停止或无法连接");
+        }
+        let data = null;
+        try { data = await response.json(); } catch (_) { data = null; }
+        if (!response.ok) {
+          const message = data && (data.message || (data.error && data.error.message) || data.error) || ("HTTP " + response.status);
+          if (response.status === 401 && path === "/api/state") showAuth();
+          throw new Error(typeof message === "string" ? message : JSON.stringify(message));
+        }
+        setOnline(true);
+        return data;
+      }
+
+      function setOnline(online) {
+        $("connection").classList.toggle("offline", !online);
+        $("connection-text").textContent = online ? "运行中" : "已断开";
+      }
+
+      function showAuth() {
+        $("app").hidden = true;
+        $("auth-screen").hidden = false;
+        if (pollTimer) clearInterval(pollTimer);
+      }
+
+      function keyBadge(upstream) {
+        if (upstream.key_source === "stored") return '<span class="badge ok">● 面板密钥</span>';
+        if (upstream.key_source === "env") return '<span class="badge ok">● 环境变量</span>';
+        return '<span class="badge missing">● 缺少密钥</span>';
+      }
+
+      function renderChannels(data) {
+        const upstreams = data.config.upstreams;
+        $("channel-count").textContent = upstreams.length;
+        if (!upstreams.length) {
+          $("channels-list").innerHTML = '<div class="empty"><div class="big">⌁</div><p>还没有上游渠道。先添加一个中转站或 API 服务。</p><button class="btn small primary" data-action="add-channel">添加第一个渠道</button></div>';
+          return;
+        }
+        $("channels-list").innerHTML = upstreams.map((u) => {
+          const initial = (u.name || u.id || "?").trim().slice(0, 1).toUpperCase();
+          const sourceText = u.key_source === "stored" ? "密钥保存在面板" : (u.key_source === "env" ? "读取 " + (u.api_key_env || "环境变量") : "尚未配置密钥");
+          return `<div class="row">
+            <div class="row-mark">${esc(initial)}</div>
+            <div class="row-main">
+              <div class="row-title"><span>${esc(u.name || u.id)}</span><code>${esc(u.id)}</code>${keyBadge(u)}</div>
+              <div class="row-url mono" title="${esc(u.base_url)}">${esc(u.base_url)}</div>
+              <div class="row-meta"><span>${u.model_count} 个模型</span><span>${esc(sourceText)}</span><span>Responses API</span></div>
+            </div>
+            <div class="row-actions">
+              <button class="btn small ghost" data-action="edit-channel" data-id="${esc(u.id)}">编辑</button>
+              <button class="btn small ghost" data-action="probe" data-id="${esc(u.id)}">检测</button>
+              <button class="btn small danger" data-action="delete-channel" data-id="${esc(u.id)}">删除</button>
+            </div>
+          </div>`;
+        }).join("");
+      }
+
+      function renderModels(data) {
+        const models = data.config.models;
+        const upstreams = new Map(data.config.upstreams.map((u) => [u.id, u]));
+        $("model-count").textContent = models.length;
+        if (!models.length) {
+          $("models-list").innerHTML = '<div class="empty"><div class="big">◇</div><p>还没有模型映射。添加后会出现在 ChatGPT 的模型选择器中。</p><button class="btn small primary" data-action="add-model">添加第一个模型</button></div>';
+          return;
+        }
+        $("models-list").innerHTML = models.map((m) => {
+          const u = upstreams.get(m.upstream);
+          const effective = m.effective || {};
+          const extra = [];
+          if (effective.default_reasoning_level) extra.push("默认推理 " + effective.default_reasoning_level);
+          if (effective.context_window) extra.push(fmtK(effective.context_window) + " 上下文");
+          const effectiveLevels = effective.reasoning_levels || m.reasoning_levels || [];
+          if (effectiveLevels.length) extra.push("支持 " + effectiveLevels.join(" / "));
+          if (effective.input_modalities && effective.input_modalities.length) extra.push(effective.input_modalities.map((value) => MODALITY_LABELS[value] || value).join(" + "));
+          return `<div class="row">
+            <div class="row-mark">${esc((m.display_name || m.alias).slice(0, 1).toUpperCase())}</div>
+            <div class="row-main">
+              <div class="row-title"><span>${esc(m.display_name || m.alias)}</span><code>${esc(m.alias)}</code></div>
+              <div class="row-url"><span class="model-target mono">${esc(m.upstream_model)}</span><span class="model-arrow">→</span><span>${esc(u ? (u.name || u.id) : m.upstream)}</span></div>
+              <div class="row-meta"><span>同一本地供应商</span>${extra.map((x) => `<span>${esc(x)}</span>`).join("")}</div>
+            </div>
+            <div class="row-actions">
+              <button class="btn small ghost" data-action="edit-model" data-alias="${esc(m.alias)}">编辑</button>
+              <button class="btn small danger" data-action="delete-model" data-alias="${esc(m.alias)}">删除</button>
+            </div>
+          </div>`;
+        }).join("");
+      }
+
+      function renderChecks(data) {
+        const marks = { ok: "✓", warn: "!", fail: "×", info: "i" };
+        $("checks-list").innerHTML = data.checks.map((c) => `<div class="check ${esc(c.status)}"><div class="check-mark">${marks[c.status] || "·"}</div><div><strong>${esc(c.label)}</strong><small>${esc(c.detail)}</small></div></div>`).join("");
+      }
+
+      function renderLogs(data) {
+        const logs = data.runtime.logs;
+        if (!logs.length) {
+          $("logs-body").innerHTML = '<tr><td colspan="5" style="color:#698497;padding:24px 10px;text-align:center">还没有请求。ChatGPT 通过网关发送消息后，这里会出现记录。</td></tr>';
+          return;
+        }
+        $("logs-body").innerHTML = logs.map((r) => {
+          const d = new Date(r.time * 1000);
+          const time = d.toLocaleTimeString("zh-CN", { hour12: false });
+          const status = r.status === null ? "…" : String(r.status);
+          const bad = r.status !== null && r.status >= 400 || r.error;
+          return `<tr>
+            <td>${esc(time)}</td>
+            <td class="model-cell" title="${esc(r.model)}">${esc(r.model)}</td>
+            <td>${esc(r.upstream)}${r.stream ? ' <span class="stream-tag">SSE</span>' : ""}</td>
+            <td><span class="status-code ${bad ? "bad" : ""}">${esc(status)}${r.error ? " · " + esc(r.error) : ""}</span></td>
+            <td>${r.duration_ms === null ? "…" : esc(r.duration_ms) + " ms"}</td>
+          </tr>`;
+        }).join("");
+      }
+
+      function buildSnippet(data) {
+        const models = data.config.models;
+        const current = data.integration.current_model;
+        const model = models.some((m) => m.alias === current) ? current : (models[0] ? models[0].alias : "<先添加模型>");
+        return [
+          'model_provider = "localagg"',
+          "model = " + jsonQuote(model),
+          "model_catalog_json = " + jsonQuote(data.config.catalog_path),
+          "",
+          "[model_providers.localagg]",
+          'name = "Local Aggregator"',
+          "base_url = " + jsonQuote(data.config.endpoint),
+          'env_key = "CODEX_GATEWAY_TOKEN"',
+          'wire_api = "responses"',
+          "request_max_retries = 5",
+          "stream_max_retries = 10"
+        ].join("\n");
+      }
+
+      function render(data) {
+        appState = data;
+        const cfg = data.config;
+        $("version").textContent = "v" + data.version;
+        $("endpoint").textContent = cfg.endpoint;
+        $("stat-channels").textContent = cfg.upstreams.length;
+        $("stat-channels-hint").textContent = cfg.upstreams.length ? cfg.upstreams.map((u) => u.id).join(" · ") : "等待配置";
+        $("stat-models").textContent = cfg.models.length;
+        $("stat-keys").textContent = cfg.upstreams.filter((u) => u.has_key).length + " / " + cfg.upstreams.length;
+        $("stat-requests").textContent = fmtNum(data.runtime.requests_total);
+        $("stat-requests-hint").textContent = data.runtime.active_requests ? data.runtime.active_requests + " 个请求进行中" : "当前无活动请求";
+        $("config-path").textContent = cfg.config_path;
+        $("catalog-path").textContent = cfg.catalog_path;
+        renderChannels(data);
+        renderModels(data);
+        renderChecks(data);
+        renderLogs(data);
+        $("snippet").textContent = buildSnippet(data);
+        const it = data.integration;
+        $("integration-message").textContent = it.message;
+        $("integration-dot").style.background = it.applied ? "var(--green)" : "var(--amber)";
+        $("integration-dot").style.boxShadow = it.applied ? "0 0 0 4px rgba(83,223,154,.1)" : "0 0 0 4px rgba(255,189,102,.1)";
+        $("apply-codex").textContent = it.applied ? "重新应用到 ChatGPT 配置" : "应用到 ChatGPT 配置";
+        $("apply-codex").disabled = !cfg.models.length;
+        const warning = $("integration-warning");
+        if (it.applied && it.current_model && !it.model_in_catalog) {
+          warning.hidden = false;
+          warning.textContent = "当前 ChatGPT 配置的模型“" + it.current_model + "”不在网关目录中；重新应用配置或把该模型加入目录。";
+        } else {
+          warning.hidden = true;
+        }
+      }
+
+      async function refresh(silent = true) {
+        if (!token) return;
+        try {
+          const data = await api("/api/state");
+          render(data);
+        } catch (err) {
+          if (!silent) toast(errMsg(err), "error");
+        }
+      }
+
+      async function saveConfig(upstreams, models, btn) {
+        if (btn) btn.disabled = true;
+        try {
+          const data = await api("/api/config", { method: "POST", body: { upstreams, models } });
+          render(data);
+          return true;
+        } catch (err) {
+          throw err;
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      }
+
+      function baseUpstreams() {
+        return appState.config.upstreams.map((u) => ({
+          id: u.id, name: u.name, base_url: u.base_url, api_key_env: u.api_key_env || "",
+          wire_api: u.wire_api || "responses", responses_path: u.responses_path || "/responses",
+          connect_timeout_seconds: u.connect_timeout_seconds || 10, read_timeout_seconds: u.read_timeout_seconds || 900
+        }));
+      }
+
+      function openModal(id) {
+        $(id).hidden = false;
+        const first = $(id).querySelector("input:not([type=hidden]):not(:disabled), select, textarea");
+        if (first) setTimeout(() => first.focus(), 30);
+      }
+      function closeModal(id) { $(id).hidden = true; if (id === "probe-modal") probeDialog = null; }
+
+      function openChannelModal(id = null) {
+        const form = $("channel-form");
+        form.reset();
+        $("channel-error").hidden = true;
+        $("channel-path").value = "/responses";
+        $("channel-clear-wrap").hidden = true;
+        $("channel-id").disabled = false;
+        $("channel-key").placeholder = "粘贴密钥；留空则使用环境变量";
+        const u = id ? appState.config.upstreams.find((x) => x.id === id) : null;
+        $("channel-modal-title").textContent = u ? "编辑渠道" : "添加渠道";
+        $("channel-id").value = u ? u.id : "";
+        $("channel-name").value = u ? (u.name || "") : "";
+        $("channel-url").value = u ? u.base_url : "";
+        $("channel-env").value = u ? (u.api_key_env || "") : "";
+        $("channel-path").value = u ? (u.responses_path || "/responses") : "/responses";
+        if (u) {
+          $("channel-id").disabled = true;
+          $("channel-key").placeholder = u.has_stored_key ? "已保存密钥；留空保持不变" : "粘贴密钥以保存到面板";
+          $("channel-clear-wrap").hidden = !u.has_stored_key;
+        }
+        form.dataset.editId = u ? u.id : "";
+        openModal("channel-modal");
+      }
+
+      async function submitChannel(event) {
+        event.preventDefault();
+        const errorEl = $("channel-error");
+        errorEl.hidden = true;
+        const editId = $("channel-form").dataset.editId;
+        const entry = {
+          id: $("channel-id").value.trim(),
+          name: $("channel-name").value.trim() || $("channel-id").value.trim(),
+          base_url: $("channel-url").value.trim(),
+          api_key_env: $("channel-env").value.trim(),
+          wire_api: "responses",
+          responses_path: $("channel-path").value.trim() || "/responses"
+        };
+        const key = $("channel-key").value.trim();
+        if (key) entry.api_key = key;
+        if (!$("channel-clear-wrap").hidden && $("channel-clear").checked) entry.clear_stored_key = true;
+        if (!entry.id || !entry.base_url) { errorEl.textContent = "请填写渠道 ID 和 Base URL"; errorEl.hidden = false; return; }
+        const upstreams = baseUpstreams();
+        if (editId) {
+          const i = upstreams.findIndex((u) => u.id === editId);
+          if (i < 0) return;
+          upstreams[i] = Object.assign(upstreams[i], entry, { id: editId });
+        } else {
+          if (upstreams.some((u) => u.id === entry.id)) { errorEl.textContent = "这个渠道 ID 已存在"; errorEl.hidden = false; return; }
+          upstreams.push(entry);
+        }
+        try {
+          const btn = $("channel-save");
+          btn.disabled = true;
+          await saveConfig(upstreams, appState.config.models, btn);
+          closeModal("channel-modal");
+          toast(editId ? "渠道已更新" : "渠道已添加", "success");
+        } catch (err) {
+          errorEl.textContent = errMsg(err);
+          errorEl.hidden = false;
+        } finally { $("channel-save").disabled = false; }
+      }
+
+      function fillModelUpstreams(selected) {
+        const select = $("model-upstream");
+        const ups = appState.config.upstreams;
+        select.innerHTML = ups.map((u) => `<option value="${esc(u.id)}">${esc(u.name || u.id)} · ${esc(u.id)}</option>`).join("");
+        if (selected && ups.some((u) => u.id === selected)) select.value = selected;
+        fillProbeDatalist();
+      }
+
+      function fillProbeDatalist() {
+        const id = $("model-upstream").value;
+        const models = probeModels[id] || [];
+        $("upstream-model-options").innerHTML = models.map((m) => `<option value="${esc(m)}"></option>`).join("");
+      }
+
+      const MODALITY_LABELS = { text: "文本", image: "图像", audio: "音频" };
+      const COMMON_REASONING_LEVELS = ["low", "medium", "high"];
+
+      function parseCapacity(text) {
+        const trimmed = String(text ?? "").trim();
+        if (!trimmed) return undefined;
+        const match = /^(\d+(?:\.\d+)?)([km])?$/i.exec(trimmed);
+        if (!match) return NaN;
+        const suffix = (match[2] || "").toLowerCase();
+        const scale = suffix === "k" ? 1000 : suffix === "m" ? 1000000 : 1;
+        const scaled = Number(match[1]) * scale;
+        const rounded = Math.round(scaled);
+        return Math.abs(scaled - rounded) < 1e-6 ? rounded : scaled;
+      }
+
+      function formatCapacity(value) {
+        if (!Number.isInteger(value) || value <= 0) return Number.isFinite(value) ? String(value) : "";
+        if (value % 1000000 === 0) return String(value / 1000000) + "M";
+        if (value % 1000 === 0) return String(value / 1000) + "K";
+        return String(value);
+      }
+
+      function clearModelErrors() {
+        $("model-error").hidden = true;
+        for (const id of ["model-context-error", "model-max-context-error", "model-modalities-error", "model-reasoning-error"]) {
+          $(id).hidden = true;
+          $(id).textContent = "";
+        }
+      }
+
+      function showModelFieldError(id, message) {
+        $(id).textContent = message;
+        $(id).hidden = false;
+      }
+
+      function findCatalogTemplate(alias, upstreamModel) {
+        const templates = appState.catalog_templates || [];
+        return templates.find((t) => t.slug === alias) || templates.find((t) => t.slug === upstreamModel) || templates[0] || null;
+      }
+
+      function selectedReasoningLevels() {
+        return Array.from(document.querySelectorAll("#model-reasoning-levels input[data-reasoning-level]:checked")).map((box) => box.dataset.reasoningLevel);
+      }
+
+      function selectedModalities() {
+        return Array.from(document.querySelectorAll("#model-modalities input[data-modality]:checked")).map((box) => box.dataset.modality);
+      }
+
+      function fillReasoningDefaultOptions(levels, preferred) {
+        const select = $("model-level");
+        if (!levels.length) {
+          select.innerHTML = '<option value="">请先勾选至少一个推理强度</option>';
+          select.disabled = true;
+          return;
+        }
+        select.disabled = false;
+        select.innerHTML = levels.map((level) => `<option value="${esc(level)}">${esc(level)}</option>`).join("");
+        select.value = levels.includes(preferred) ? preferred : levels[0];
+      }
+
+      function applyModelCapabilities(model, preserve) {
+        const template = findCatalogTemplate($("model-alias").value.trim(), $("model-upstream-model").value.trim());
+        if (!template) return;
+        const availableLevels = Array.isArray(template.supported_reasoning_levels) ? template.supported_reasoning_levels.filter((level) => level && level.effort) : [];
+        const availableEfforts = availableLevels.map((level) => level.effort);
+        const modalitySet = new Set([
+          ...(template.input_modalities || []),
+          ...((model && model.available_input_modalities) || []),
+          ...((model && model.effective && model.effective.input_modalities) || [])
+        ]);
+        const availableModalities = [...modalitySet].filter((value) => value in MODALITY_LABELS);
+        if (!availableModalities.length) availableModalities.push("text");
+
+        let enabled = Boolean(model && ((model.reasoning_levels && model.reasoning_levels.length) || model.default_reasoning_level));
+        let levels;
+        let preferred;
+        let modalities;
+        if (preserve) {
+          enabled = $("model-reasoning-enabled").checked;
+          levels = selectedReasoningLevels().filter((level) => availableEfforts.includes(level));
+          preferred = $("model-level").value;
+          modalities = selectedModalities().filter((value) => availableModalities.includes(value));
+          if (!modalities.length) modalities = (template.input_modalities || []).filter((value) => availableModalities.includes(value));
+          if (!modalities.length) modalities = availableModalities.slice();
+          if (enabled && !levels.length) levels = COMMON_REASONING_LEVELS.filter((level) => availableEfforts.includes(level));
+          if (enabled && !levels.length) levels = availableEfforts.slice();
+        } else {
+          let effectiveLevels = (model && model.reasoning_levels && model.reasoning_levels.length)
+            ? model.reasoning_levels
+            : (model && model.effective && model.effective.reasoning_levels && model.effective.reasoning_levels.length)
+              ? model.effective.reasoning_levels
+              : availableEfforts;
+          levels = enabled ? effectiveLevels.filter((level) => availableEfforts.includes(level)) : [];
+          if (enabled && !levels.length) levels = availableEfforts.slice();
+          preferred = (model && (model.default_reasoning_level || (model.effective && model.effective.default_reasoning_level))) || template.default_reasoning_level || "";
+          let chosen = (model && model.input_modalities && model.input_modalities.length)
+            ? model.input_modalities
+            : (model && model.effective && model.effective.input_modalities && model.effective.input_modalities.length)
+              ? model.effective.input_modalities
+              : (template.input_modalities || []);
+          modalities = chosen.filter((value) => availableModalities.includes(value));
+          if (!modalities.length) modalities = (template.input_modalities || []).filter((value) => availableModalities.includes(value));
+          if (!modalities.length) modalities = availableModalities.slice();
+        }
+
+        $("model-modalities").innerHTML = availableModalities.map((value) =>
+          `<label class="choice-chip"><input type="checkbox" data-modality="${esc(value)}" ${modalities.includes(value) ? "checked" : ""}><span>${esc(MODALITY_LABELS[value] || value)}</span></label>`
+        ).join("");
+        $("model-reasoning-levels").innerHTML = availableLevels.map((level) =>
+          `<label class="reasoning-choice"><input type="checkbox" data-reasoning-level="${esc(level.effort)}" ${levels.includes(level.effort) ? "checked" : ""}><div><strong>${esc(level.effort)}</strong><small>${esc(level.description || "")}</small></div></label>`
+        ).join("");
+        fillReasoningDefaultOptions(levels, preferred);
+        $("model-reasoning-enabled").checked = enabled;
+        $("model-reasoning-panel").hidden = !enabled;
+        const contextDefault = formatCapacity(template.context_window) || "未设置";
+        const maxDefault = formatCapacity(template.max_context_window) || "未设置";
+        $("model-context").placeholder = "模板默认 " + contextDefault;
+        $("model-max-context").placeholder = "模板默认 " + maxDefault;
+        const catalogBasis = m && m.profile ? "通用协议档：" + m.profile : "Codex 模板：" + template.slug;
+        $("model-template-hint").textContent = catalogBasis + " · 默认上下文 " + contextDefault + " / 最大 " + maxDefault;
+        modelModalMeta = { template, availableEfforts, availableModalities };
+        $("model-reasoning-error").hidden = true;
+      }
+
+      function openModelModal(alias = null) {
+        if (!appState.config.upstreams.length) { toast("请先添加一个上游渠道", "error"); return; }
+        const form = $("model-form");
+        form.reset();
+        clearModelErrors();
+        const m = alias ? appState.config.models.find((x) => x.alias === alias) : null;
+        $("model-modal-title").textContent = m ? "编辑模型" : "添加模型";
+        fillModelUpstreams(m ? m.upstream : appState.config.upstreams[0].id);
+        $("model-alias").value = m ? m.alias : "";
+        $("model-display").value = m ? (m.display_name || "") : "";
+        $("model-upstream-model").value = m ? m.upstream_model : "";
+        $("model-context").value = m && m.context_window ? formatCapacity(m.context_window) : "";
+        $("model-max-context").value = m && m.max_context_window ? formatCapacity(m.max_context_window) : "";
+        $("model-description").value = m ? (m.description || "") : "";
+        form.dataset.editAlias = m ? m.alias : "";
+        applyModelCapabilities(m, false);
+        openModal("model-modal");
+      }
+
+      async function submitModel(event) {
+        event.preventDefault();
+        clearModelErrors();
+        const errorEl = $("model-error");
+        const showGeneral = (message) => { errorEl.textContent = message; errorEl.hidden = false; };
+        const editAlias = $("model-form").dataset.editAlias;
+        const entry = {
+          alias: $("model-alias").value.trim(),
+          display_name: $("model-display").value.trim() || $("model-alias").value.trim(),
+          upstream: $("model-upstream").value,
+          upstream_model: $("model-upstream-model").value.trim(),
+          description: $("model-description").value.trim()
+        };
+        if (!entry.alias || !entry.upstream || !entry.upstream_model) { showGeneral("请填写模型别名、上游渠道和真实模型 ID"); return; }
+        if (!ALIAS_RE.test(entry.alias)) { showGeneral("模型别名支持中文、字母、数字和 . - _ : / @ + ( ) [ ] #，不能包含空格，最长 128 个字符"); return; }
+
+        const parseCapacityField = (inputId, errorId, label) => {
+          const raw = $(inputId).value.trim();
+          if (!raw) return undefined;
+          const parsed = parseCapacity(raw);
+          if (!Number.isFinite(parsed) || !Number.isInteger(parsed) || parsed < 1024 || parsed > 10000000) {
+            showModelFieldError(errorId, label + "请输入 1024–10000000 的整数，可写 256K、1M 等");
+            return null;
+          }
+          return parsed;
+        };
+        const contextWindow = parseCapacityField("model-context", "model-context-error", "上下文窗口");
+        const maxContextWindow = parseCapacityField("model-max-context", "model-max-context-error", "最大上下文窗口");
+        if (contextWindow === null || maxContextWindow === null) return;
+        if (contextWindow !== undefined) entry.context_window = contextWindow;
+        if (maxContextWindow !== undefined) entry.max_context_window = maxContextWindow;
+        const effectiveContext = contextWindow ?? (modelModalMeta && modelModalMeta.template.context_window) ?? (appState.config.models.find((m) => m.alias === editAlias)?.effective?.context_window);
+        const effectiveMax = maxContextWindow ?? (modelModalMeta && modelModalMeta.template.max_context_window) ?? (appState.config.models.find((m) => m.alias === editAlias)?.effective?.max_context_window);
+        if (effectiveContext && effectiveMax && effectiveContext > effectiveMax) {
+          if (contextWindow !== undefined) showModelFieldError("model-context-error", "不能大于最大上下文窗口 " + formatCapacity(effectiveMax));
+          else showModelFieldError("model-max-context-error", "不能小于当前上下文窗口 " + formatCapacity(effectiveContext));
+          return;
+        }
+
+        const modalities = selectedModalities();
+        if (!modalities.length) { showModelFieldError("model-modalities-error", "至少选择一种输入类型"); return; }
+        entry.input_modalities = modalities;
+
+        if ($("model-reasoning-enabled").checked) {
+          const levels = selectedReasoningLevels();
+          if (!levels.length) { showModelFieldError("model-reasoning-error", "开启推理强度后，至少保留一个勾选项"); return; }
+          const defaultLevel = $("model-level").value;
+          if (!defaultLevel || !levels.includes(defaultLevel)) { showModelFieldError("model-reasoning-error", "默认推理强度必须包含在已勾选的强度中"); return; }
+          entry.reasoning_levels = levels;
+          entry.default_reasoning_level = defaultLevel;
+        }
+
+        const models = appState.config.models.map((m) => {
+          const plain = Object.assign({}, m);
+          delete plain.effective;
+          delete plain.available_reasoning_levels;
+          delete plain.available_input_modalities;
+          delete plain.template;
+          return plain;
+        });
+        if (editAlias) {
+          const i = models.findIndex((m) => m.alias === editAlias);
+          if (i < 0) return;
+          models[i] = entry;
+        } else {
+          if (models.some((m) => m.alias === entry.alias)) { showGeneral("这个模型别名已存在"); return; }
+          models.push(entry);
+        }
+        try {
+          $("model-save").disabled = true;
+          await saveConfig(baseUpstreams(), models, $("model-save"));
+          closeModal("model-modal");
+          toast(editAlias ? "模型配置已更新，记得重新应用到 ChatGPT" : "模型已添加，记得重新应用到 ChatGPT", "success");
+        } catch (err) {
+          const message = errMsg(err);
+          if (/推理强度/.test(message)) showModelFieldError("model-reasoning-error", message);
+          else if (/上下文窗口/.test(message)) showModelFieldError("model-context-error", message);
+          else showGeneral(message);
+        } finally { $("model-save").disabled = false; }
+      }
+
+      async function deleteChannel(id) {
+        const u = appState.config.upstreams.find((x) => x.id === id);
+        if (!u) return;
+        const affected = appState.config.models.filter((m) => m.upstream === id).length;
+        const msg = "删除渠道“" + (u.name || id) + "”？" + (affected ? "\n将同时移除 " + affected + " 个关联模型。" : "");
+        if (!confirm(msg)) return;
+        try {
+          const upstreams = baseUpstreams().filter((x) => x.id !== id);
+          const models = appState.config.models.filter((m) => m.upstream !== id);
+          await saveConfig(upstreams, models);
+          delete probeModels[id];
+          toast("渠道已删除", "success");
+        } catch (err) { toast(errMsg(err), "error"); }
+      }
+
+      async function deleteModel(alias) {
+        const m = appState.config.models.find((x) => x.alias === alias);
+        if (!m || !confirm("从 App 模型列表中移除“" + (m.display_name || alias) + "”？")) return;
+        try {
+          const models = appState.config.models.filter((x) => x.alias !== alias);
+          await saveConfig(baseUpstreams(), models);
+          toast("模型已删除", "success");
+        } catch (err) { toast(errMsg(err), "error"); }
+      }
+
+      const ALIAS_RE = /^[\p{L}\p{N}_\.\-:\/@+()\[\]#]{1,128}$/u;
+      const SPECIAL_MODEL_RE = /(image|dall-e|whisper|tts|audio|embed|moderation|realtime|transcrib|codex-auto-review)/i;
+
+      function makeUniqueAlias(raw, upstreamId, used) {
+        let base = String(raw ?? "").trim().replace(/\s+/g, "-").replace(/[\u0000-\u001f\u007f]/g, "");
+        if (!base) base = "model";
+        if (!ALIAS_RE.test(base)) {
+          let cleaned = base.replace(/[^\p{L}\p{N}_\.\-:\/@+()\[\]#]+/gu, "-").replace(/^-+|-+$/g, "") || "model";
+          base = (upstreamId + "-" + cleaned).slice(0, 128);
+          if (!ALIAS_RE.test(base)) base = upstreamId + "-model";
+        }
+        if (used.has(base)) {
+          const prefixed = (upstreamId + "-" + base).slice(0, 128);
+          if (ALIAS_RE.test(prefixed) && !used.has(prefixed)) base = prefixed;
+        }
+        let candidate = base;
+        let n = 2;
+        while (used.has(candidate)) {
+          const suffix = "-" + n++;
+          candidate = base.slice(0, 128 - suffix.length) + suffix;
+        }
+        used.add(candidate);
+        return candidate;
+      }
+
+      function openProbeDialog(upstreamId, models) {
+        const u = appState.config.upstreams.find((x) => x.id === upstreamId);
+        if (!u) return;
+        const uniqueModels = [...new Set(models || [])];
+        const existingByModel = new Map();
+        for (const m of appState.config.models.filter((x) => x.upstream === upstreamId)) {
+          if (!existingByModel.has(m.upstream_model)) existingByModel.set(m.upstream_model, []);
+          existingByModel.get(m.upstream_model).push(m);
+        }
+        const used = new Set(appState.config.models.map((m) => m.alias));
+        const aliasPreview = new Map();
+        for (const id of uniqueModels) {
+          if (existingByModel.has(id)) {
+            aliasPreview.set(id, existingByModel.get(id).map((m) => m.alias).join("、"));
+          } else {
+            aliasPreview.set(id, makeUniqueAlias(id, upstreamId, used));
+          }
+        }
+        const listed = new Set(uniqueModels);
+        probeDialog = {
+          upstreamId,
+          models: uniqueModels,
+          selected: new Set([...existingByModel.keys()].filter((id) => listed.has(id))),
+          existingByModel,
+          aliasPreview,
+          listed
+        };
+        $("probe-modal-title").textContent = "选择模型 · " + (u.name || u.id);
+        $("probe-subtitle").textContent = "上游 " + u.base_url + " 返回 " + uniqueModels.length + " 个模型；请勾选要留在此渠道的模型";
+        $("probe-search").value = "";
+        $("probe-error").hidden = true;
+        renderProbeList();
+        openModal("probe-modal");
+      }
+
+      function visibleProbeIds() {
+        if (!probeDialog) return [];
+        const q = $("probe-search").value.trim().toLocaleLowerCase();
+        return probeDialog.models.filter((id) => !q || id.toLocaleLowerCase().includes(q));
+      }
+
+      function renderProbeList() {
+        if (!probeDialog) return;
+        const ids = visibleProbeIds();
+        const list = $("probe-list");
+        if (!ids.length) {
+          list.innerHTML = '<div class="probe-empty">' + (probeDialog.models.length ? "没有匹配的模型" : "上游没有返回模型") + "</div>";
+        } else {
+          list.innerHTML = ids.map((id) => {
+            const existing = probeDialog.existingByModel.get(id) || [];
+            const selected = probeDialog.selected.has(id);
+            const alias = probeDialog.aliasPreview.get(id);
+            const badges = [];
+            if (existing.length) {
+              badges.push('<span class="badge ok">已添加' + (existing.length > 1 ? " ×" + existing.length : "") + "</span>");
+              if (alias !== id) badges.push('<span class="badge neutral">别名 ' + esc(alias) + "</span>");
+            } else if (alias !== id) {
+              badges.push('<span class="badge neutral">将使用别名 ' + esc(alias) + "</span>");
+            }
+            if (SPECIAL_MODEL_RE.test(id)) badges.push('<span class="badge warn">名称像图片/专用模型</span>');
+            return `<label class="probe-row ${selected ? "selected" : ""}">
+              <input type="checkbox" data-probe-model="${esc(id)}" ${selected ? "checked" : ""}>
+              <div><div class="probe-name">${esc(id)}</div><div class="probe-meta">${badges.join("") || '<span class="badge neutral">可导入</span>'}</div></div>
+            </label>`;
+          }).join("");
+        }
+        const selectedCount = probeDialog.models.filter((id) => probeDialog.selected.has(id)).length;
+        const addedCount = probeDialog.models.filter((id) => probeDialog.selected.has(id) && !probeDialog.existingByModel.has(id)).length;
+        const removedCount = appState.config.models.filter((m) => m.upstream === probeDialog.upstreamId && probeDialog.listed.has(m.upstream_model) && !probeDialog.selected.has(m.upstream_model)).length;
+        $("probe-summary").innerHTML = "已选择 <strong>" + selectedCount + "</strong> / " + probeDialog.models.length + " 个模型" + (removedCount ? " · 将移除 " + removedCount + " 个已添加模型" : "");
+        $("probe-apply").disabled = addedCount === 0 && removedCount === 0;
+        $("probe-apply").textContent = addedCount || removedCount ? "应用选择（+" + addedCount + " / -" + removedCount + "）" : "应用选择";
+      }
+
+      async function applyProbeSelection() {
+        if (!probeDialog) return;
+        const { upstreamId, selected, existingByModel, listed } = probeDialog;
+        let models = appState.config.models.map((m) => Object.assign({}, m));
+        let removedCount = 0;
+        models = models.filter((m) => {
+          if (m.upstream === upstreamId && listed.has(m.upstream_model) && !selected.has(m.upstream_model)) {
+            removedCount += 1;
+            return false;
+          }
+          return true;
+        });
+        const used = new Set(models.map((m) => m.alias));
+        let addedCount = 0;
+        for (const id of probeDialog.models) {
+          if (!selected.has(id)) continue;
+          if (models.some((m) => m.upstream === upstreamId && m.upstream_model === id)) continue;
+          let alias = probeDialog.aliasPreview.get(id);
+          if (!ALIAS_RE.test(alias) || used.has(alias)) alias = makeUniqueAlias(id, upstreamId, used);
+          else used.add(alias);
+          models.push({ alias, display_name: id, upstream: upstreamId, upstream_model: id, description: "Imported from " + upstreamId + " model list" });
+          addedCount += 1;
+        }
+        if (!addedCount && !removedCount) { closeModal("probe-modal"); return; }
+        $("probe-error").hidden = true;
+        $("probe-apply").disabled = true;
+        try {
+          await saveConfig(baseUpstreams(), models, $("probe-apply"));
+          closeModal("probe-modal");
+          probeDialog = null;
+          toast("已应用模型选择：新增 " + addedCount + " 个，移除 " + removedCount + " 个。记得重新应用到 ChatGPT", "success");
+        } catch (err) {
+          $("probe-error").textContent = errMsg(err);
+          $("probe-error").hidden = false;
+        } finally {
+          if (probeDialog) renderProbeList();
+        }
+      }
+
+      async function probeChannel(id) {
+        const u = appState.config.upstreams.find((x) => x.id === id);
+        if (!u) return;
+        toast("正在探测“" + (u.name || id) + "”的模型列表…");
+        try {
+          const result = await api("/api/probe", { method: "POST", body: {
+            id: u.id, base_url: u.base_url, api_key_env: u.api_key_env || ""
+          }});
+          if (result.ok) {
+            probeModels[id] = result.models || [];
+            openProbeDialog(id, result.models || []);
+          } else {
+            toast("检测失败：" + (result.error || "未知错误") + "（有些 Responses 服务不提供 /models，可忽略此结果）", "error");
+          }
+        } catch (err) { toast(errMsg(err), "error"); }
+      }
+
+      async function applyCodex() {
+        if (!appState.config.models.length) { toast("请先添加至少一个模型", "error"); return; }
+        const ok = confirm("将修改当前用户的 ChatGPT/Codex 配置：\n\n• 默认供应商设为 localagg\n• 模型目录指向网关生成的文件\n• 写入本地认证环境变量 CODEX_GATEWAY_TOKEN\n\n原 config.toml 会先备份。修改后需要重启 ChatGPT。继续吗？");
+        if (!ok) return;
+        const btn = $("apply-codex");
+        btn.disabled = true;
+        try {
+          const result = await api("/api/apply-codex", { method: "POST", body: {} });
+          render(result.state);
+          toast("已写入 ChatGPT 配置，请完全退出并重新打开 ChatGPT。" + (result.result.backup ? " 备份：" + result.result.backup : ""), "success");
+        } catch (err) { toast(errMsg(err), "error"); }
+        finally { btn.disabled = !appState || !appState.config.models.length; }
+      }
+
+      function bindEvents() {
+        $("add-channel").addEventListener("click", () => openChannelModal());
+        $("add-model").addEventListener("click", () => openModelModal());
+        $("channels-list").addEventListener("click", (e) => {
+          const btn = e.target.closest("button[data-action]");
+          if (!btn) return;
+          const action = btn.dataset.action;
+          if (action === "add-channel") openChannelModal();
+          if (action === "edit-channel") openChannelModal(btn.dataset.id);
+          if (action === "delete-channel") deleteChannel(btn.dataset.id);
+          if (action === "probe") probeChannel(btn.dataset.id);
+        });
+        $("models-list").addEventListener("click", (e) => {
+          const btn = e.target.closest("button[data-action]");
+          if (!btn) return;
+          if (btn.dataset.action === "add-model") openModelModal();
+          if (btn.dataset.action === "edit-model") openModelModal(btn.dataset.alias);
+          if (btn.dataset.action === "delete-model") deleteModel(btn.dataset.alias);
+        });
+        $("model-upstream").addEventListener("change", fillProbeDatalist);
+        $("model-alias").addEventListener("change", () => {
+          if ($("model-modal").hidden) return;
+          clearModelErrors();
+          applyModelCapabilities(null, true);
+        });
+        $("model-upstream-model").addEventListener("change", () => {
+          if ($("model-modal").hidden) return;
+          clearModelErrors();
+          applyModelCapabilities(null, true);
+        });
+        $("model-modalities").addEventListener("change", () => { $("model-modalities-error").hidden = true; });
+        $("model-context").addEventListener("input", () => { $("model-context-error").hidden = true; });
+        $("model-max-context").addEventListener("input", () => { $("model-max-context-error").hidden = true; });
+        $("model-reasoning-enabled").addEventListener("change", () => {
+          const enabled = $("model-reasoning-enabled").checked;
+          $("model-reasoning-panel").hidden = !enabled;
+          $("model-reasoning-error").hidden = true;
+          if (enabled && !selectedReasoningLevels().length) {
+            const available = (modelModalMeta && modelModalMeta.availableEfforts) || [];
+            let initial = COMMON_REASONING_LEVELS.filter((level) => available.includes(level));
+            if (!initial.length) initial = available.slice();
+            for (const box of document.querySelectorAll("#model-reasoning-levels input[data-reasoning-level]")) {
+              if (initial.includes(box.dataset.reasoningLevel)) box.checked = true;
+            }
+            fillReasoningDefaultOptions(selectedReasoningLevels(), modelModalMeta && modelModalMeta.template.default_reasoning_level);
+          }
+        });
+        $("model-reasoning-levels").addEventListener("change", () => {
+          const levels = selectedReasoningLevels();
+          fillReasoningDefaultOptions(levels, $("model-level").value);
+          if (!levels.length && $("model-reasoning-enabled").checked) showModelFieldError("model-reasoning-error", "至少保留一个推理强度");
+          else $("model-reasoning-error").hidden = true;
+        });
+        $("probe-search").addEventListener("input", () => { if (probeDialog) { $("probe-list").scrollTop = 0; renderProbeList(); } });
+        $("probe-list").addEventListener("change", (e) => {
+          const box = e.target.closest("input[data-probe-model]");
+          if (!box || !probeDialog) return;
+          const id = box.dataset.probeModel;
+          if (box.checked) probeDialog.selected.add(id); else probeDialog.selected.delete(id);
+          const top = $("probe-list").scrollTop;
+          renderProbeList();
+          $("probe-list").scrollTop = top;
+        });
+        $("probe-select-visible").addEventListener("click", () => {
+          if (!probeDialog) return;
+          for (const id of visibleProbeIds()) probeDialog.selected.add(id);
+          renderProbeList();
+        });
+        $("probe-clear-visible").addEventListener("click", () => {
+          if (!probeDialog) return;
+          for (const id of visibleProbeIds()) probeDialog.selected.delete(id);
+          renderProbeList();
+        });
+        $("probe-apply").addEventListener("click", applyProbeSelection);
+        $("channel-form").addEventListener("submit", submitChannel);
+        $("model-form").addEventListener("submit", submitModel);
+        document.querySelectorAll("[data-close]").forEach((btn) => btn.addEventListener("click", () => closeModal(btn.dataset.close)));
+        document.querySelectorAll(".modal-backdrop").forEach((backdrop) => backdrop.addEventListener("mousedown", (e) => { if (e.target === backdrop) closeModal(backdrop.id); }));
+        document.addEventListener("keydown", (e) => { if (e.key === "Escape") document.querySelectorAll(".modal-backdrop:not([hidden])").forEach((m) => closeModal(m.id)); });
+        $("run-check").addEventListener("click", async () => {
+          try { render(await api("/api/selfcheck", { method: "POST", body: {} })); toast("自检已刷新", "success"); }
+          catch (err) { toast(errMsg(err), "error"); }
+        });
+        $("refresh-now").addEventListener("click", () => refresh(false));
+        $("apply-codex").addEventListener("click", applyCodex);
+        $("copy-snippet").addEventListener("click", async () => {
+          try { await navigator.clipboard.writeText($("snippet").textContent); toast("配置片段已复制", "success"); }
+          catch (_) { toast("浏览器不允许写入剪贴板，请手动选择文本复制", "error"); }
+        });
+      }
+
+      async function boot() {
+        if (!token) { showAuth(); return; }
+        bindEvents();
+        try {
+          const data = await api("/api/state");
+          $("app").hidden = false;
+          render(data);
+          pollTimer = setInterval(() => { if (!document.hidden) refresh(true); }, 5000);
+        } catch (err) {
+          if ($("auth-screen").hidden) { $("auth-screen").hidden = false; $("auth-screen").querySelector("p").textContent = errMsg(err); }
+        }
+      }
+      boot();
+    })();
+  </script>
+</body>
+</html>
